@@ -6,6 +6,7 @@ import { TASKBAR_IPC_CHANNELS } from "@/types/shared";
 import { isElectron, isMac } from "@/utils/env";
 import { printVersion } from "@/utils/log";
 import { openUserAgreement } from "@/utils/modal";
+import { startupMark } from "@/utils/startup";
 import { useEventListener } from "@vueuse/core";
 import { debounce } from "lodash-es";
 import { onMounted, watch } from "vue";
@@ -74,6 +75,8 @@ export const useInit = () => {
       shortcutStore.registerAllShortcuts();
       // 初始化下载管理器
       downloadManager.init();
+      // 启动打点：初始化流程完成
+      startupMark("初始化流程完成");
       // 显示窗口
       window.electron.ipcRenderer.send("win-loaded");
       // 同步任务栏歌词状态

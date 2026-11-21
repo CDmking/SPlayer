@@ -12,11 +12,21 @@ import initIpc from "@/utils/initIpc";
 // use-store
 import { useSettingStore } from "@/stores";
 import { sendRegisterProtocol } from "@/utils/protocol";
+import {
+  observeLcp,
+  reportNavigationTiming,
+  reportPaintTimings,
+  startupMark,
+} from "@/utils/startup";
 // 全局样式
 import "@/style/main.scss";
 import "@/style/animate.scss";
 import "github-markdown-css/github-markdown.css";
 import { isElectron } from "./utils/env";
+
+// 启动打点：脚本开始执行
+startupMark("脚本开始执行");
+reportNavigationTiming();
 
 // 挂载
 const app = createApp(App);
@@ -61,6 +71,18 @@ app.config.errorHandler = (err, _instance, info) => {
 
 // app
 app.mount("#app");
+startupMark("应用挂载完成");
+
+// 首帧之后上报绘制指标，并观察最大内容绘制
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    reportPaintTimings();
+    observeLcp();
+  });
+});
+
+// 路由就绪
+router.isReady().then(() => startupMark("路由就绪"));
 
 // 初始化 ipc
 if (!location.hash.includes("desktop-lyric")) initIpc();
