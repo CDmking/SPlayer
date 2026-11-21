@@ -3,6 +3,7 @@ import { processLog } from "../logger";
 import { useStore } from "../store";
 import { isLinux, isWin, mainWinUrl } from "../utils/config";
 import { loadNativeModule } from "../utils/native-loader";
+import { startupMark } from "../utils/startup-timer";
 import { createWindow } from "./index";
 
 type toolModule = typeof import("@native/tools");
@@ -66,6 +67,10 @@ class MainWindow {
       }
     });
 
+    // 页面加载完成
+    this.win.webContents.once("did-finish-load", () => {
+      startupMark("主窗口页面加载完成");
+    });
     // 窗口显示时
     this.win?.on("show", () => {
       this.win?.webContents.send("lyricsScroll");

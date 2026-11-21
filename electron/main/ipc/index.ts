@@ -9,6 +9,7 @@ import initProtocolIpc from "./ipc-protocol";
 import initRendererLogIpc from "./ipc-renderer-log";
 import initShortcutIpc from "./ipc-shortcut";
 import initSocketIpc from "./ipc-socket";
+import initStartupIpc from "./ipc-startup";
 import initStoreIpc from "./ipc-store";
 import initSystemIpc from "./ipc-system";
 import initTaskbarIpc from "./ipc-taskbar";
@@ -22,6 +23,7 @@ import initWindowsIpc from "./ipc-window";
  * @returns void
  */
 const initIpc = (): void => {
+  initStartupIpc();
   initSystemIpc();
   initWindowsIpc();
   initUpdateIpc();

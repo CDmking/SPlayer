@@ -8,6 +8,7 @@ import mainWindow from "../windows/main-window";
 import loadWindow from "../windows/load-window";
 import loginWindow from "../windows/login-window";
 import { processLog } from "../logger";
+import { startupMark, startupSummary } from "../utils/startup-timer";
 
 /** 是否已首次启动 */
 let isFirstLaunch = false;
@@ -31,6 +32,7 @@ const initWindowsIpc = (): void => {
 
   // 加载完成
   ipcMain.on("win-loaded", () => {
+    startupMark("前端初始化完成");
     const loadWin = loadWindow.getWin();
     const mainWin = mainWindow.getWin();
     if (loadWin && !loadWin.isDestroyed()) loadWin.destroy();
@@ -41,6 +43,8 @@ const initWindowsIpc = (): void => {
     if (zoomFactor) mainWin.webContents.setZoomFactor(zoomFactor);
     mainWin?.show();
     mainWin?.focus();
+    // 输出启动总耗时
+    startupSummary("主窗口显示");
     if (!isFirstLaunch) {
       // 解决窗口不立即显示
       mainWin?.setAlwaysOnTop(true);

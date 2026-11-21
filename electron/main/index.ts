@@ -13,6 +13,7 @@ import { initTray, MainTray } from "./tray";
 import { isMac } from "./utils/config";
 import { trySendCustomProtocol } from "./utils/protocol";
 import { initSingleLock } from "./utils/single-lock";
+import { startupMark } from "./utils/startup-timer";
 import loadWindow from "./windows/load-window";
 import mainWindow from "./windows/main-window";
 import { setAppQuitting } from "./utils/lifecycle";
@@ -20,6 +21,9 @@ import { closeTaskbarLyricWindow } from "./windows/taskbar-lyric-window";
 
 // 屏蔽报错
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
+
+// 启动打点：主进程入口
+startupMark("主进程入口");
 
 // 便携模式下设置用户数据路径
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
@@ -72,6 +76,7 @@ class MainProcess {
     // 某些 API 只有在此事件发生后才能使用
     app.whenReady().then(async () => {
       processLog.info("🚀 Application Process Startup");
+      startupMark("Electron ready");
 
       // 配置 COOP/COEP/CORP 头，FFmpeg 需要
       session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
@@ -100,13 +105,16 @@ class MainProcess {
       electronApp.setAppUserModelId("com.imsyy.splayer");
       // 启动主服务进程
       await initAppServer();
+      startupMark("内置服务就绪");
       // 启动窗口
       this.loadWindow = loadWindow.create();
       this.mainWindow = mainWindow.create();
+      startupMark("主窗口已创建");
       // 注册其他服务
       this.mainTray = initTray(this.mainWindow!);
       // 注册 IPC 通信
       initIpc();
+      startupMark("IPC 注册完成");
       // 自动启动 WebSocket
       SocketService.tryAutoStart();
     });
