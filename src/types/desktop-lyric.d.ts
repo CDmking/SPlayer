@@ -8,13 +8,15 @@ export interface LyricData {
   artistName?: string;
   /** 播放状态 */
   playStatus?: boolean;
-  /** 当前播放进度 */
+  /** 当前播放进度（毫秒） */
   currentTime?: number;
+  /** 进度采样时刻（毫秒时间戳），用于推算真实进度 */
+  sampledAt?: number;
   /** 是否正在加载歌词 */
   lyricLoading?: boolean;
   /** 当前播放歌曲 id（用于偏移校准） */
   songId?: number;
-  /** 当前歌曲的时间偏移（秒，正负均可） */
+  /** 当前歌曲的时间偏移（毫秒，正值为歌词提前） */
   songOffset?: number;
   /** 歌词数据 */
   lrcData?: LyricLine[];

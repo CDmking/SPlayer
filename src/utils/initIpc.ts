@@ -143,13 +143,17 @@ const initIpc = () => {
         const songLyric = statusStore.lyricLoading
           ? { lrcData: [], yrcData: [] }
           : toRaw(musicStore.songLyric);
+        // 直接取音频引擎的实时进度，避免用节流快照导致桌面歌词开局就落后
+        const currentTime = player.getSeek();
         window.electron.ipcRenderer.send(
           "desktop-lyric:update-data",
           cloneDeep({
             playStatus: statusStore.playStatus,
             playName: name,
             artistName: artist,
-            currentTime: statusStore.currentTime,
+            currentTime,
+            // 采样时刻，供桌面歌词推算真实进度
+            sampledAt: Date.now(),
             songId: musicStore.playSong?.id,
             songOffset: statusStore.getSongOffset(musicStore.playSong?.id),
             lrcData: songLyric.lrcData ?? [],

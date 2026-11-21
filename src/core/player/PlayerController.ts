@@ -212,6 +212,8 @@ class PlayerController {
     if (isElectron) {
       window.electron.ipcRenderer.send("desktop-lyric:update-data", {
         currentTime: startSeek,
+        // 采样时刻，供桌面歌词推算真实进度
+        sampledAt: Date.now(),
         lyricLoading: true,
         songId: song.id,
         songOffset: statusStore.getSongOffset(song.id),
@@ -1060,10 +1062,19 @@ class PlayerController {
       this.onTimeUpdate.cancel();
     }
     const statusStore = useStatusStore();
+    const musicStore = useMusicStore();
     const audioManager = useAudioManager();
     const safeTime = Math.max(0, Math.min(time, this.getDuration()));
     audioManager.seek(safeTime / 1000);
     statusStore.currentTime = safeTime;
+    // 拖动进度后立即同步桌面歌词，暂停时也能马上对齐
+    if (isElectron) {
+      playerIpc.sendLyric({
+        currentTime: safeTime,
+        songId: musicStore.playSong?.id,
+        songOffset: statusStore.getSongOffset(musicStore.playSong?.id),
+      });
+    }
     mediaSessionManager.updateState(this.getDuration(), safeTime, true);
   }
 

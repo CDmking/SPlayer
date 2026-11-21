@@ -69,19 +69,31 @@ export const sendSocketProgress: (currentTime: number, duration: number) => void
   500,
 );
 
-/**
- * 发送歌词
- * @param data 歌词数据
- */
-export const sendLyric: (data: unknown) => void = throttle((data: unknown) => {
-  if (!isElectron) return;
-  // 添加发送时间戳，用于桌面歌词端补偿 IPC 传输延迟
-  const payload =
-    typeof data === "object" && data !== null
-      ? { ...data, sendTimestamp: performance.now() }
-      : data;
+export interface LyricTimePayload {
+  /** 当前播放进度（毫秒） */
+  currentTime: number;
+  /** 当前歌曲 id */
+  songId?: number;
+  /** 当前歌曲歌词偏移（毫秒，正值为歌词提前） */
+  songOffset?: number;
+  /** 进度采样时刻（毫秒时间戳），供桌面歌词推算真实进度 */
+  sampledAt?: number;
+}
+
+// 进度推送节流，避免高频 IPC
+const sendLyricTick = throttle((payload: LyricTimePayload) => {
   sendIpc("play-lyric-change", payload);
 }, 200);
+
+/**
+ * 发送歌词播放进度
+ * @param data 进度数据
+ */
+export const sendLyric = (data: LyricTimePayload) => {
+  if (!isElectron) return;
+  // 在调用时刻打点：此刻的进度即采样进度，接收端据此补偿节流与传输延迟
+  sendLyricTick({ ...data, sampledAt: Date.now() });
+};
 
 /**
  * 发送喜欢状态

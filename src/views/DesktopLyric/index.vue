@@ -199,6 +199,13 @@ const shouldIgnoreLoadingUpdate = (data: LyricData) => {
 // 锚点时间（毫秒）与锚点帧时间，用于插值推进
 let baseMs = 0;
 let anchorTick = 0;
+// 是否已建立时间锚点
+let hasSyncedTime = false;
+
+// 校时偏差阈值（毫秒）：偏差小于该值时不重设锚点，避免反复打断插值
+const SYNC_THRESHOLD_MS = 60;
+// 采样时刻补偿上限（毫秒）：超过则视为异常数据，不做补偿
+const MAX_SYNC_AGE_MS = 2000;
 
 // 实时播放进度（毫秒），基于 currentTime 与播放状态做插值
 const playSeekMs = ref<number>(0);
@@ -719,54 +726,53 @@ const tempToggleLyricLock = (isLock: boolean) => {
 
 onMounted(() => {
   // 接收歌词数据
-  window.electron.ipcRenderer.on(
-    "desktop-lyric:update-data",
-    (_event, data: LyricData & { sendTimestamp?: number }) => {
-      if (shouldIgnoreLoadingUpdate(data)) {
-        if (isInitializing.value) {
-          isInitializing.value = false;
-        }
-        return;
-      }
-      Object.assign(lyricData, data);
-      // 首次接收到歌词数据时，立即结束初始化状态
+  window.electron.ipcRenderer.on("desktop-lyric:update-data", (_event, data: LyricData) => {
+    if (shouldIgnoreLoadingUpdate(data)) {
       if (isInitializing.value) {
         isInitializing.value = false;
       }
-      // 更新锚点：以传入的 currentTime + songOffset 建立毫秒级基准，并重置帧时间
-      if (typeof lyricData.currentTime === "number") {
-        const offset = Number(lyricData.songOffset ?? 0);
-        let newBaseMs = Math.floor(lyricData.currentTime + offset);
-        // 补偿传输延迟
-        if (typeof data.sendTimestamp === "number") {
-          const ipcDelay = performance.now() - data.sendTimestamp;
-          // 正延迟才补偿
-          if (ipcDelay > 0 && ipcDelay < 1000) {
-            newBaseMs += ipcDelay;
-          }
-        }
-        // 阈值检测：只有当新时间与当前插值时间差距超过阈值时才重置锚点
-        // 这样可以避免在正常播放时频繁重置导致的微小抖动
-        const SYNC_THRESHOLD = 150; // 150ms 阈值，保证与主播放页的时间轴同步
-        const drift = Math.abs(newBaseMs - playSeekMs.value);
-        if (drift > SYNC_THRESHOLD) {
-          baseMs = newBaseMs;
-          anchorTick = performance.now();
-        }
+      return;
+    }
+    // 切歌需要强制对齐时间轴
+    const prevSongId = lyricData.songId;
+    Object.assign(lyricData, data);
+    // 首次接收到歌词数据时，立即结束初始化状态
+    if (isInitializing.value) {
+      isInitializing.value = false;
+    }
+    // 只有携带进度的消息才校时，避免歌名、播放状态等消息把锚点拉回旧进度
+    if (typeof data.currentTime === "number") {
+      const offset = Number(data.songOffset ?? 0);
+      // 播放中才按采样时刻补偿节流、IPC 与渲染延迟，暂停时进度不会推进
+      const age =
+        lyricData.playStatus && typeof data.sampledAt === "number"
+          ? Math.min(Math.max(Date.now() - data.sampledAt, 0), MAX_SYNC_AGE_MS)
+          : 0;
+      const newBaseMs = Math.floor(data.currentTime + offset + age);
+      // 完整快照（含歌词）与切歌属于权威数据，必须对齐
+      const isSnapshot = Array.isArray(data.lrcData) || Array.isArray(data.yrcData);
+      const isTrackChange = data.songId !== undefined && data.songId !== prevSongId;
+      const drift = Math.abs(newBaseMs - playSeekMs.value);
+      if (!hasSyncedTime || isSnapshot || isTrackChange || drift > SYNC_THRESHOLD_MS) {
+        baseMs = newBaseMs;
+        anchorTick = performance.now();
+        // 同步刷新游标，避免暂停时锚点被旧游标覆盖
+        playSeekMs.value = newBaseMs;
+        hasSyncedTime = true;
       }
-      // 按播放状态节能：暂停时暂停 RAF，播放时恢复 RAF
-      if (typeof lyricData.playStatus === "boolean") {
-        if (lyricData.playStatus) {
-          resumeSeek();
-        } else {
-          // 重置锚点到当前毫秒游标，避免因暂停后时间推进造成误差
-          baseMs = playSeekMs.value;
-          anchorTick = performance.now();
-          pauseSeek();
-        }
+    }
+    // 按播放状态节能：暂停时暂停 RAF，播放时恢复 RAF
+    if (typeof data.playStatus === "boolean") {
+      if (data.playStatus) {
+        resumeSeek();
+      } else {
+        // 重置锚点到当前毫秒游标，避免因暂停后时间推进造成误差
+        baseMs = playSeekMs.value;
+        anchorTick = performance.now();
+        pauseSeek();
       }
-    },
-  );
+    }
+  });
   window.electron.ipcRenderer.on("desktop-lyric:update-option", (_event, config: LyricConfig) => {
     Object.assign(lyricConfig, config);
     // 根据文字大小改变一次高度
