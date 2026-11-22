@@ -52,6 +52,8 @@ export interface FfmpegPcmMessage {
   seekGen: number;
   /** 块序号 */
   seq: number;
+  /** 该块在音频时间轴上的起点（秒） */
+  startTime: number;
   /** 交错排列的 PCM 数据 */
   data: Uint8Array;
 }

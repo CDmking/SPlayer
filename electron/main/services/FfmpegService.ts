@@ -41,6 +41,8 @@ interface FfmpegSession {
   startAt: number;
   /** 块序号 */
   seq: number;
+  /** 已发送的字节数 */
+  sentBytes: number;
   /** 尚未凑满一块的数据 */
   pending: Buffer;
   /** 是否已被替换或停止 */
@@ -302,6 +304,7 @@ export class FfmpegService {
       channels,
       startAt,
       seq: 0,
+      sentBytes: 0,
       pending: Buffer.alloc(0),
       closed: false,
     };
@@ -381,10 +384,15 @@ export class FfmpegService {
     const target = this.target;
     if (!target || target.isDestroyed() || session.closed) return;
 
+    const bytesPerSecond = session.sampleRate * session.channels * 4;
+    const startTime = session.startAt + session.sentBytes / bytesPerSecond;
+    session.sentBytes += data.length;
+
     target.send(FFMPEG_CHANNELS.PCM, {
       id: session.id,
       seekGen: session.seekGen,
       seq: session.seq++,
+      startTime,
       data,
     });
   }
