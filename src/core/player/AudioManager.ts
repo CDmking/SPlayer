@@ -1,9 +1,11 @@
 import { useSettingStore } from "@/stores";
 import { checkIsolationSupport, isElectron } from "@/utils/env";
+import { ffmpegInstalled } from "@/utils/ffmpeg";
 import { TypedEventTarget } from "@/utils/TypedEventTarget";
 import { AudioElementPlayer } from "../audio-player/AudioElementPlayer";
 import { AUDIO_EVENTS, type AudioEventMap } from "../audio-player/BaseAudioPlayer";
 import { FFmpegAudioPlayer } from "../audio-player/ffmpeg-engine/FFmpegAudioPlayer";
+import { LocalFfmpegPlayer } from "../audio-player/ffmpeg-native/LocalFfmpegPlayer";
 import type {
   EngineCapabilities,
   FadeCurve,
@@ -48,10 +50,17 @@ class AudioManager extends TypedEventTarget<AudioEventMap> implements IPlaybackE
       mpvPlayer.init();
       this.engine = mpvPlayer;
       this.engineType = "mpv";
+    } else if (audioEngine === "ffmpeg" && isElectron && ffmpegInstalled.value) {
+      // 桌面端优先使用本地 ffmpeg，不依赖跨域隔离
+      this.engine = new LocalFfmpegPlayer();
+      this.engineType = "ffmpeg";
     } else if (audioEngine === "ffmpeg" && checkIsolationSupport()) {
       this.engine = new FFmpegAudioPlayer();
       this.engineType = "ffmpeg";
     } else {
+      if (audioEngine === "ffmpeg" && isElectron && !ffmpegInstalled.value) {
+        console.warn("[AudioManager] 未检测到本地 FFmpeg，从 FFmpeg 回退到 Web Audio");
+      }
       if (audioEngine === "ffmpeg" && !checkIsolationSupport()) {
         console.warn("[AudioManager] 环境未隔离，从 FFmpeg 回退到 Web Audio");
       }
@@ -166,7 +175,9 @@ class AudioManager extends TypedEventTarget<AudioEventMap> implements IPlaybackE
     this.isCrossfading = true;
     // 创建新引擎 (保持同类型)
     let newEngine: IPlaybackEngine;
-    if (this.engineType === "ffmpeg") {
+    if (this.engine instanceof LocalFfmpegPlayer) {
+      newEngine = new LocalFfmpegPlayer();
+    } else if (this.engineType === "ffmpeg") {
       newEngine = new FFmpegAudioPlayer();
     } else {
       newEngine = new AudioElementPlayer();

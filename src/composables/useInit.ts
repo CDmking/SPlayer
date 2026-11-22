@@ -4,6 +4,7 @@ import { useDownloadManager } from "@/core/resource/DownloadManager";
 import { useDataStore, useSettingStore, useShortcutStore, useStatusStore } from "@/stores";
 import { TASKBAR_IPC_CHANNELS } from "@/types/shared";
 import { isElectron, isMac } from "@/utils/env";
+import { checkFfmpeg } from "@/utils/ffmpeg";
 import { printVersion } from "@/utils/log";
 import { openUserAgreement } from "@/utils/modal";
 import { startupMark } from "@/utils/startup";
@@ -35,6 +36,8 @@ export const useInit = () => {
     settingStore.checkAndMigrate();
     // 打印版本信息
     printVersion();
+    // 检测本地 ffmpeg（播放前完成）
+    await checkFfmpeg();
     // 用户协议
     openUserAgreement();
     // 加载数据
