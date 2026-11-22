@@ -2,6 +2,7 @@ import type { VNodeChild } from "vue";
 import { useSettingStore } from "@/stores";
 import { usePlayerController } from "@/core/player/PlayerController";
 import { isElectron, checkIsolationSupport } from "@/utils/env";
+import { checkFfmpeg, ffmpegInstalled } from "@/utils/ffmpeg";
 import { renderOption } from "@/utils/helper";
 import { SettingConfig } from "@/types/settings";
 import { AI_AUDIO_LEVELS } from "@/utils/meta";
@@ -56,7 +57,8 @@ export const usePlaySettings = (): SettingConfig => {
         { placement: "left", keepAliveOnHover: false },
         {
           trigger: () => h("div", { style: "cursor: not-allowed;" }, [node]),
-          default: () => "当前环境不支持 FFmpeg",
+          default: () =>
+            isElectron ? "未检测到 FFmpeg，请先安装并加入 PATH" : "当前环境不支持 FFmpeg",
         },
       );
     }
@@ -74,19 +76,19 @@ export const usePlaySettings = (): SettingConfig => {
   };
 
   // 组合下拉选项
-  const audioEngineOptions = [
+  const audioEngineOptions = computed<SelectOption[]>(() => [
     { label: "Web Audio (默认)", value: "element" },
     {
       label: "FFmpeg",
       value: "ffmpeg",
-      disabled: !checkIsolationSupport(),
+      disabled: isElectron ? !ffmpegInstalled.value : !checkIsolationSupport(),
     },
     {
       label: "MPV",
       value: "mpv",
       disabled: !isElectron,
     },
-  ];
+  ]);
 
   // 当前选中的引擎值
   const audioEngineSelectValue = computed<"element" | "ffmpeg" | "mpv">(() =>
@@ -95,9 +97,18 @@ export const usePlaySettings = (): SettingConfig => {
 
   // 处理引擎切换
   const handleAudioEngineSelect = async (value: "element" | "ffmpeg" | "mpv") => {
-    if (value === "ffmpeg" && !checkIsolationSupport()) {
-      window.$message.warning("当前环境不支持 FFmpeg 引擎，已回退至默认引擎");
-      return;
+    if (value === "ffmpeg") {
+      if (isElectron) {
+        // 桌面端使用本地 ffmpeg，先确认已安装
+        await checkFfmpeg(true);
+        if (!ffmpegInstalled.value) {
+          window.$message.warning("未检测到 FFmpeg，请先安装并加入 PATH");
+          return;
+        }
+      } else if (!checkIsolationSupport()) {
+        window.$message.warning("当前环境不支持 FFmpeg 引擎，已回退至默认引擎");
+        return;
+      }
     }
 
     const targetPlaybackEngine = value === "mpv" ? "mpv" : "web-audio";
