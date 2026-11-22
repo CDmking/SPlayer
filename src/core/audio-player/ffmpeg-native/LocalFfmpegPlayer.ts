@@ -481,15 +481,21 @@ export class LocalFfmpegPlayer extends BaseAudioPlayer {
     const now = ctx.currentTime;
     if (this.nextStartTime < now) this.nextStartTime = now;
 
+    const startAt = this.nextStartTime;
     const source = ctx.createBufferSource();
     source.buffer = chunk.buffer;
     source.connect(input);
-    source.start(this.nextStartTime, offset);
+    source.start(startAt, offset);
 
-    this.nextStartTime += remaining;
+    this.nextStartTime = startAt + remaining;
 
     const item: ScheduledChunk = { source, chunk };
     this.scheduled.push(item);
+
+    // 第一块开始播放时校准锚点，消除解码启动延迟带来的偏差
+    if (this.scheduled.length === 1) {
+      this.syncTimeAnchor(startAt, chunk.sourceTime + offset);
+    }
 
     source.onended = () => {
       const index = this.scheduled.indexOf(item);
