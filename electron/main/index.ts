@@ -6,6 +6,7 @@ import initAppServer from "../server";
 import initIpc from "./ipc";
 import { shutdownMedia } from "./ipc/ipc-media";
 import { processLog } from "./logger";
+import { FfmpegService } from "./services/FfmpegService";
 import { MpvService } from "./services/MpvService";
 import { SocketService } from "./services/SocketService";
 import { unregisterShortcuts } from "./shortcut";
@@ -171,6 +172,9 @@ class MainProcess {
           mpvService.terminate();
           processLog.info("MPV 进程已终止");
         }
+        // 停止本地 FFmpeg 解码进程
+        FfmpegService.getInstance().stop();
+        processLog.info("FFmpeg 进程已停止");
         processLog.info("全部服务已停止，退出应用...");
         app.exit(0);
       })();

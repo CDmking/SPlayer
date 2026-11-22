@@ -1,6 +1,7 @@
 import { isMac } from "../utils/config";
 import initCacheIpc from "./ipc-cache";
 import initFileIpc from "./ipc-file";
+import initFfmpegIpc from "./ipc-ffmpeg";
 import initLyricIpc from "./ipc-lyric";
 import { initMacStatusBarIpc } from "./ipc-mac-statusbar";
 import initMediaIpc from "./ipc-media";
@@ -38,6 +39,7 @@ const initIpc = (): void => {
   initSocketIpc();
   initMediaIpc();
   initMpvIpc();
+  initFfmpegIpc();
   initRendererLogIpc();
   if (isMac) {
     initMacStatusBarIpc();
